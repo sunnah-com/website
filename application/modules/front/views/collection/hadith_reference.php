@@ -46,8 +46,14 @@
             if (is_null($english_grades) or !is_array($english_grades)) {
                 $english_grades = array();
                 if (strlen($englishGrade1) > 0) {
+                    $grade = trim($englishGrade1);
+                    // Only strip a repeated grader or stray bracket from standalone Ahmad grades.
+                    if ($collection->name === 'ahmad' && $collection->englishgrade1 === 'Darussalam'
+                        && preg_match("/^(Sahih|Hasan|Qawi|Da'if)(?: \(Darussalam\))?\]?\z/", $grade, $match)) {
+                        $grade = $match[1];
+                    }
                     $english_grades[0] = array();
-                    $english_grades[0]['grade'] = ucfirst(trim($englishGrade1));
+                    $english_grades[0]['grade'] = ucfirst($grade);
                     $english_grades[0]['graded_by'] = $collection->englishgrade1;
                 }
             }
