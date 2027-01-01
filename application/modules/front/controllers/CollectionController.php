@@ -18,6 +18,7 @@ class CollectionController extends SController
 	protected $_otherlangs;
 
     public function behaviors() {
+        $rangeStart = Yii::$app->request->get('hadithNumber1');
         return [
             [
                    'class' => 'app\components\CdnOriginAndEdgeCache',
@@ -33,6 +34,7 @@ class CollectionController extends SController
                        Yii::$app->request->get('selection'),
                        Yii::$app->request->get('hadithNumber'),
                        Yii::$app->request->get('_escaped_fragment_'),
+                       ...($rangeStart === null ? [] : [$rangeStart, Yii::$app->request->get('hadithNumber2')]),
                    ],
 
             ],
