@@ -14,20 +14,33 @@ function formatHighlightIfExists($text, $highlight){
 
 function truncateHadithText($hadith)
 {
-    $truncation = false;
     if ($hadith === null) {
-        return array('', $truncation);
+        return ['', false];
     }
 
     $text = $hadith['hadithText'];
-    if (strlen($text) > 2500) {
-        $pos = strpos($text, ' ', 2500);
-        if ($pos !== false) {
-            $text = substr($text, 0, $pos)." ...";
-            $truncation = true;
+    $pos = strlen($text) > 2500 ? strpos($text, ' ', 2500) : false;
+    if ($pos === false) {
+        return [$text, false];
+    }
+
+    if ($hadith instanceof ArabicHadith) {
+        // The first space can be inside a shortcode's attributes or the narrator's name.
+        $start = strrpos(substr($text, 0, $pos), '[');
+        if ($start !== false && preg_match('/\G\[([\w-]+)\s+[\w-]+=/', $text, $tag, 0, $start)) {
+            $close = '[/' . $tag[1] . ']';
+            $end = strpos($text, $close, $pos);
+            if ($end === false) {
+                return [rtrim(substr($text, 0, $start)) . ' ...', true];
+            }
+            $pos = $end + strlen($close);
+            // Closing section tags, punctuation and direction marks need no "Read more".
+            if (preg_match('~^(?:\[/[\w-]+\]|[\s\p{P}\p{Cf}])*\z~u', substr($text, $pos))) {
+                return [$text, false];
+            }
         }
     }
-    return array($text, $truncation);
+    return [substr($text, 0, $pos) . ' ...', true];
 }
 
 if (isset($errorMsg)) {
