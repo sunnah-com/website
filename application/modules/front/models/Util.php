@@ -100,7 +100,7 @@ class Util extends Model {
         // rewrite the hadith number to search for
         if ($collectionName === 'muslim') {
 			// Did the user supply a letter?
-            preg_match('/(\d+)(\w+)/', $hadithNumber, $matches);
+            preg_match('/(\d+)([a-zA-Z]+)/', $hadithNumber, $matches);
             if (count($matches) === 3) {
                 $num = $matches[1]." ".$matches[2];
                 $direct = $this->searchByNumber($collectionName, $num);
