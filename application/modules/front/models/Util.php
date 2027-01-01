@@ -205,6 +205,8 @@ class Util extends Model {
             try {
 				if (strcmp($collectionName, "nasai") == 0 or strcmp($collectionName, "shamail") == 0) $books_rs = Book::find()->where('collection = :collection', [':collection' => $collectionName])->orderBy(['abs(ourBookID)' => SORT_ASC, 'englishBookID' => SORT_ASC])->all();
             else $books_rs = Book::find()->where('collection = :collection', [':collection' => $collectionName])->orderBy(['ourBookID' => SORT_ASC])->all();
+            // Rebuild in query order even when only one of the three cache entries expired.
+            $books = $arabic_books = $english_books = [];
             foreach ($books_rs as $book) $books[$book->ourBookID] = $book;
             foreach ($books_rs as $book) $arabic_books[$book->arabicBookID] = $book;
             foreach ($books_rs as $book) $english_books[$book->englishBookID] = $book;
@@ -287,6 +289,20 @@ class Util extends Model {
         return $hadithNumber;
     }
 
+    private function getAdjacentBook(EnglishHadith $hadith, int $offset): ?Book {
+        // Follow the collection index: Nasai 35b and Shamail 8b have negative ourBookIDs.
+        $collectionBooks = $this->getBook($hadith->collection);
+        if ($collectionBooks === null) return null;
+
+        $books = array_values($collectionBooks);
+        foreach ($books as $index => $book) {
+            if ($book->englishBookID === $hadith->bookID) {
+                return $books[$index + $offset] ?? null;
+            }
+        }
+        return null;
+    }
+
     // The following two functions should really be written for arabicURNs
     // but can't until we move to arabicURN ordering in ALL books
     public function getNextURNInCollection($urn) {
@@ -299,21 +315,7 @@ class Util extends Model {
                                 ->limit(1)
                                 ->one();
 
-        if (is_null($nextURN)) {
-            // We're at the end of a book. See if there is a next book.
-            $ourBookID = $this->getBook($hadith->collection, $hadith->bookID, "english")->ourBookID;
-            $nextOurBookID = Book::find()
-                                 ->where("collection = :collection", [':collection' => $hadith->collection])
-                                 ->andWhere("ourBookID > :bookID", [':bookID' => $ourBookID])
-                                 ->min('ourBookID');
-            if (!is_null($nextOurBookID)) {
-                $nextURN = $this->getBook($hadith->collection, $nextOurBookID)->firstURN;
-            }
-        }
-        else {
-            $nextURN = $nextURN->englishURN;
-        }
-        return $nextURN;
+        return $nextURN->englishURN ?? $this->getAdjacentBook($hadith, 1)?->firstURN;
     }
 
     public function getPreviousURNInCollection($urn) {
@@ -326,21 +328,7 @@ class Util extends Model {
                                 ->limit(1)
                                 ->one();
 
-        if (is_null($previousURN)) {
-            // We're at the beginning of a book. See if there is a previous book.
-            $ourBookID = $this->getBook($hadith->collection, $hadith->bookID, "english")->ourBookID;
-            $previousOurBookID = Book::find()
-                                 ->where("collection = :collection", [':collection' => $hadith->collection])
-                                 ->andWhere("ourBookID < :bookID", [':bookID' => $ourBookID])
-                                 ->max('ourBookID');
-            if (!is_null($previousOurBookID)) {
-                $previousURN = $this->getBook($hadith->collection, $previousOurBookID)->lastURN;
-            }
-        }
-        else {
-            $previousURN = $previousURN->englishURN;
-        }
-        return $previousURN;
+        return $previousURN->englishURN ?? $this->getAdjacentBook($hadith, -1)?->lastURN;
     }
 
     public function get_permalink($urn, $language = "english") {
